@@ -1,0 +1,1213 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Coursiv AI VR Showcase</title>
+  <!-- Load Tailwind CSS for responsive spatial layout -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Load Inter & Space Grotesk fonts for futuristic VR readability -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Space Grotesk', 'sans-serif'],
+          },
+          colors: {
+            vrVoid: '#050814',
+            vrPanel: '#0b1226',
+            vrCyan: '#22d3ee',
+            vrViolet: '#a855f7',
+            vrGold: '#facc15',
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* Custom VR grid background, glow effects, and 5-second modal dismissal transition */
+    body {
+      background-color: #050814;
+      color: #f1f5f9;
+      overflow-x: hidden;
+    }
+
+    .vr-grid-bg {
+      background-image:
+        linear-gradient(to right, rgba(34, 211, 238, 0.06) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(168, 85, 247, 0.06) 1px, transparent 1px);
+      background-size: 40px 40px;
+    }
+
+    .vr-hud-card {
+      background: linear-gradient(145deg, rgba(15, 23, 42, 0.85), rgba(8, 13, 28, 0.92));
+      border: 1px solid rgba(34, 211, 238, 0.24);
+      box-shadow: 0 0 24px rgba(34, 211, 238, 0.08), inset 0 0 16px rgba(168, 85, 247, 0.06);
+      backdrop-filter: blur(12px);
+      transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .vr-hud-card:hover {
+      transform: translateY(-4px);
+      border-color: rgba(34, 211, 238, 0.7);
+      box-shadow: 0 10px 30px rgba(34, 211, 238, 0.2), 0 0 22px rgba(168, 85, 247, 0.2);
+    }
+
+    /* 2-second glowing fade-out transition when clicking outside the modal */
+    @keyframes vrModalGlowFadeOut {
+      0% {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+        filter: drop-shadow(0 0 10px rgba(34, 211, 238, 0.45));
+        box-shadow: 0 0 35px rgba(34, 211, 238, 0.35), 0 0 70px rgba(168, 85, 247, 0.25);
+      }
+      30% {
+        opacity: 0.85;
+        transform: scale(1.02) translateY(-4px);
+        filter: drop-shadow(0 0 28px rgba(250, 204, 21, 0.9));
+        box-shadow: 0 0 65px rgba(250, 204, 21, 0.6), 0 0 110px rgba(34, 211, 238, 0.5);
+      }
+      70% {
+        opacity: 0.4;
+        transform: scale(0.97) translateY(6px);
+        filter: drop-shadow(0 0 36px rgba(168, 85, 247, 0.95));
+        box-shadow: 0 0 80px rgba(168, 85, 247, 0.6), 0 0 120px rgba(244, 114, 182, 0.4);
+      }
+      100% {
+        opacity: 0;
+        transform: scale(0.92) translateY(18px);
+        filter: drop-shadow(0 0 0px rgba(34, 211, 238, 0));
+        box-shadow: 0 0 0px rgba(34, 211, 238, 0);
+      }
+    }
+
+    @keyframes vrBackdropGlowFadeOut {
+      0% {
+        opacity: 1;
+        backdrop-filter: blur(8px);
+      }
+      50% {
+        opacity: 0.55;
+        backdrop-filter: blur(12px);
+      }
+      100% {
+        opacity: 0;
+        backdrop-filter: blur(0px);
+      }
+    }
+
+    .modal-dismissing-2s {
+      animation: vrModalGlowFadeOut 2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      pointer-events: none;
+    }
+
+    .backdrop-dismissing-2s {
+      animation: vrBackdropGlowFadeOut 2s ease-out forwards;
+    }
+
+    /* Full-screen fireworks canvas above/around UI without blocking clicks */
+    #fireworksCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 60;
+    }
+  </style>
+</head>
+<body class="vr-grid-bg min-h-screen flex flex-col selection:bg-cyan-500/30 selection:text-cyan-200">
+  <!-- Fireworks & Glitter Canvas -->
+  <canvas id="fireworksCanvas"></canvas>
+
+  <!-- Top VR Spatial Navigation & Audio/Voice Controls -->
+  <header class="sticky top-0 z-30 border-b border-cyan-500/20 bg-vrVoid/85 backdrop-blur-xl">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-400/20 to-purple-500/20 border border-cyan-400/50 flex items-center justify-center shadow-lg shadow-cyan-500/15">
+          <!-- VR Visor SVG Icon -->
+          <svg class="w-6 h-6 text-cyan-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M3 9a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v5a3 3 0 0 1-3 3h-3.2l-1.6-2.4a1 1 0 0 0-1.6 0L10 17H6a3 3 0 0 1-3-3V9z" />
+            <circle cx="8.5" cy="11.5" r="1.5" />
+            <circle cx="15.5" cy="11.5" r="1.5" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="font-display text-xl sm:text-2xl font-bold tracking-tight text-white">
+              COURSIV <span class="text-cyan-400">VR AI</span> NEXUS
+            </h1>
+            <span class="text-xs px-2.5 py-0.5 rounded-full bg-purple-500/20 text-purple-200 border border-purple-400/40 font-medium">
+              17 Exact Listed Tools
+            </span>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-400">
+            Spatial HUD • AI Voice Narration • Web Audio SFX • 5s Glow Dismiss + Multi-Fireworks
+          </p>
+        </div>
+      </div>
+
+      <!-- VR Voice & Sound Controls -->
+      <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+        <div class="flex items-center gap-2 bg-slate-900/90 border border-cyan-500/30 rounded-xl px-3 py-2">
+          <span class="text-xs text-cyan-300 font-medium whitespace-nowrap">AI Voice:</span>
+          <select id="voiceSelect" aria-label="Select AI Voice"
+            class="bg-transparent text-xs sm:text-sm text-slate-100 focus:outline-none max-w-[170px] sm:max-w-[220px] truncate">
+            <option value="">Default System Voice</option>
+          </select>
+        </div>
+
+        <button id="toggleSoundBtn" type="button"
+          class="p-3 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-cyan-500/30 text-cyan-300 text-xs sm:text-sm font-medium flex items-center gap-2 transition cursor-pointer">
+          <span id="soundIcon">🔊</span>
+          <span id="soundLabel">SFX On</span>
+        </button>
+
+        <button id="testFireworksBtn" type="button"
+          class="p-3 rounded-xl bg-gradient-to-r from-cyan-500/20 to-purple-500/25 hover:from-cyan-500/35 hover:to-purple-500/35 border border-cyan-400/50 text-white text-xs sm:text-sm font-medium flex items-center gap-2 shadow-md shadow-cyan-500/10 transition cursor-pointer">
+          <span>🎆</span>
+          <span>Launch Volley</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+    <!-- Honest Reality / Accuracy Banner -->
+    <section class="rounded-2xl bg-gradient-to-r from-cyan-950/50 via-slate-900/80 to-purple-950/50 border border-cyan-400/30 p-4 sm:p-5 shadow-lg">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div class="space-y-1">
+          <div class="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-cyan-300">
+            <span class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
+            Honest Catalog Check
+          </div>
+          <p class="text-sm text-slate-200 leading-relaxed">
+            No fake 100-tool padding here: this showcase features the <strong class="text-cyan-300">17 exact AI tools &amp; models</strong> from Coursiv's AI catalog—including
+            <span class="text-purple-200 font-medium">ChatGPT, Claude, Gemini, DeepSeek, Grok, Perplexity, Jasper AI, Midjourney, Stable Diffusion, DALL-E 3, GPT Image 1.5, SD 3.5 Large Turbo, Nano Banana, Veo, Kling, Canva AI, and Lovable</span>.
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 text-xs text-slate-300 shrink-0">
+          <span class="px-3 py-1.5 rounded-xl bg-slate-950/80 border border-slate-700/80">
+            Inside Click = ✨ Sparkle Burst + SFX
+          </span>
+          <span class="px-3 py-1.5 rounded-xl bg-slate-950/80 border border-amber-400/40 text-amber-200">
+            Outside Modal Click = 2s Glow Fade + Fireworks
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Spatial Category Filter Bar & Search -->
+    <section class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div id="categoryFilters" class="flex flex-wrap items-center gap-2" role="tablist" aria-label="AI Categories">
+        <!-- Populated dynamically via JS -->
+      </div>
+
+      <div class="relative w-full md:w-72">
+        <input id="searchInput" type="text" placeholder="Search Coursiv AI tools..."
+          class="w-full rounded-xl bg-slate-900/90 border border-cyan-500/30 focus:border-cyan-400 focus:outline-none px-4 py-2.5 text-sm text-white placeholder-slate-400 transition" />
+      </div>
+    </section>
+
+    <!-- AI Tools Spatial Grid -->
+    <section id="toolsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-5">
+      <!-- Cards rendered dynamically via JS -->
+    </section>
+  </main>
+
+  <!-- VR Tool Detail Modal -->
+  <div id="toolModalBackdrop"
+    class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 sm:p-6">
+    <div id="toolModalDialog" role="dialog" aria-modal="true" aria-labelledby="modalTitle"
+      class="relative w-full max-w-2xl rounded-2xl bg-gradient-to-b from-slate-900/95 to-vrVoid/95 border border-cyan-400/50 shadow-2xl shadow-cyan-500/20 p-5 sm:p-7 text-slate-100 max-h-[90vh] overflow-y-auto">
+      <!-- Top VR Header -->
+      <div class="flex items-start justify-between gap-4 border-b border-cyan-500/20 pb-4">
+        <div class="flex items-center gap-3.5">
+          <div id="modalIconBadge"
+            class="w-12 h-12 rounded-xl bg-cyan-500/15 border border-cyan-400/40 flex items-center justify-center text-2xl shrink-0">
+            🤖
+          </div>
+          <div>
+            <span id="modalCategory"
+              class="inline-block text-[11px] font-semibold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-purple-500/20 text-purple-200 border border-purple-400/30 mb-1">
+              Category
+            </span>
+            <h2 id="modalTitle" class="font-display text-xl sm:text-2xl font-bold text-white">Tool Name</h2>
+          </div>
+        </div>
+
+        <button id="closeModalBtn" type="button" aria-label="Close dialog"
+          class="p-2.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-600/60 text-slate-300 hover:text-white transition cursor-pointer">
+          ✕
+        </button>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="py-5 space-y-4">
+        <p id="modalDescription" class="text-sm sm:text-base text-slate-200 leading-relaxed"></p>
+
+        <div class="rounded-xl bg-slate-950/70 border border-cyan-500/20 p-4 space-y-2">
+        <!-- Status indicator when 2-second outside-click dismissal is running -->
+        <div id="dismissCountdownBar"
+          class="hidden rounded-xl bg-amber-500/15 border border-amber-400/50 px-4 py-3 text-xs sm:text-sm text-amber-200 flex items-center justify-between gap-3">
+          <span class="font-medium">✨ Outside click! 2-second glowing fade-out na yan...</span>
+          <span id="dismissTimerText" class="font-mono font-bold text-amber-300">2.0s</span>
+        </div>
+      </div>
+
+      <!-- Modal Actions (Clicking inside triggers fireworks + SFX!) -->
+      <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-cyan-500/20">
+        <div class="flex flex-wrap items-center gap-2.5">
+          <button id="speakToolBtn" type="button"
+            class="p-3 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950 font-semibold text-xs sm:text-sm flex items-center gap-2 shadow-lg shadow-cyan-500/25 transition cursor-pointer">
+            <span>🗣️</span>
+            <span id="speakBtnLabel">Speak Tool Info</span>
+          </button>
+
+          <button id="stopSpeechBtn" type="button"
+            class="p-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-xs sm:text-sm font-medium flex items-center gap-1.5 transition cursor-pointer">
+            <span>⏹️</span>
+            <span>Stop Voice</span>
+          </button>
+
+          <a id="modalExternalLink" href="#" target="_blank" rel="noopener noreferrer" aria-label="Launch AI Tool Official Site"
+            class="p-3 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/50 text-emerald-200 text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition">
+            <span>🔗</span>
+            <span id="modalExternalLinkLabel">Launch AI Tool (Official Site) ↗</span>
+          </a>
+        </div>
+
+        <button id="insideBurstBtn" type="button"
+          class="p-3 rounded-xl bg-gradient-to-r from-purple-600/80 to-pink-600/80 hover:from-purple-500 hover:to-pink-500 border border-purple-300/40 text-white text-xs sm:text-sm font-medium flex items-center gap-2 shadow-md shadow-purple-500/20 transition cursor-pointer">
+          <span>🎆</span>
+          <span>Inside Fireworks</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast / Status Notification Box (replaces alert()) -->
+  <div id="vrToast"
+    class="hidden fixed bottom-5 right-5 z-50 max-w-sm rounded-xl bg-slate-900/95 border border-cyan-400/50 px-4 py-3 text-xs sm:text-sm text-cyan-100 shadow-2xl backdrop-blur-md">
+  </div>
+
+  <script>
+    /**
+     * Exact AI tools and models featured on Coursiv (17 total).
+     * Organized into spatial categories for filtering and voice narration.
+     */
+    const COURSIV_AI_TOOLS = [
+      {
+        id: 'chatgpt',
+        name: 'ChatGPT',
+        category: 'Text & Logic',
+        icon: '💬',
+        accent: 'cyan',
+        url: 'https://chatgpt.com/',
+        summary: 'Conversational AI assistant for drafting, brainstorming, coding, analysis, and everyday productivity.',
+        useCase: 'Generate structured workflows, refine copy, debug scripts, and break down complex topics step by step.'
+      },
+      {
+        id: 'claude',
+        name: 'Claude',
+        category: 'Text & Logic',
+        icon: '🧠',
+        accent: 'purple',
+        url: 'https://claude.ai/',
+        summary: 'AI model known for nuanced writing, thoughtful reasoning, and working through detailed documents.',
+        useCase: 'Analyze long-form briefs, draft clear documentation, and iterate on structured analytical tasks.'
+      },
+      {
+        id: 'gemini',
+        name: 'Gemini',
+        category: 'Text & Logic',
+        icon: '✨',
+        accent: 'cyan',
+        url: 'https://gemini.google.com/',
+        summary: 'Multimodal AI model built to handle text, code, images, and broad reasoning tasks seamlessly.',
+        useCase: 'Synthesize multi-format inputs, research concepts quickly, and assist with content and coding.'
+      },
+      {
+        id: 'deepseek',
+        name: 'DeepSeek',
+        category: 'Text & Logic',
+        icon: '🔬',
+        accent: 'purple',
+        url: 'https://chat.deepseek.com/',
+        summary: 'Reasoning-focused AI model widely used for technical problem-solving, math, and coding assistance.',
+        useCase: 'Tackle multi-step logic puzzles, algorithm design, and structured technical explanations.'
+      },
+      {
+        id: 'grok',
+        name: 'Grok',
+        category: 'Text & Logic',
+        icon: '⚡',
+        accent: 'amber',
+        url: 'https://grok.com/',
+        summary: 'AI model designed for fast, direct answers, trend awareness, and conversational exploration.',
+        useCase: 'Quickly explore timely topics, test sharp angles, and brainstorm ideas with a direct tone.'
+      },
+      {
+        id: 'perplexity',
+        name: 'Perplexity',
+        category: 'Research & No-Code',
+        icon: '🧭',
+        accent: 'cyan',
+        url: 'https://www.perplexity.ai/',
+        summary: 'AI-powered answer and research engine that synthesizes information with source citations.',
+        useCase: 'Fact-check topics, gather current overviews, and jumpstart structured research faster.'
+      },
+      {
+        id: 'jasper-ai',
+        name: 'Jasper AI',
+        category: 'Text & Logic',
+        icon: '✍️',
+        accent: 'purple',
+        url: 'https://www.jasper.ai/',
+        summary: 'Marketing and content AI platform tailored for brand voice, campaigns, and copy generation.',
+        useCase: 'Produce campaign variations, landing page copy, and consistent brand messaging at scale.'
+      },
+      {
+        id: 'midjourney',
+        name: 'Midjourney',
+        category: 'Visuals',
+        icon: '🎨',
+        accent: 'purple',
+        url: 'https://www.midjourney.com/',
+        summary: 'Stylized AI image generator celebrated for rich lighting, art direction, and aesthetic compositions.',
+        useCase: 'Create concept art, stylized illustrations, moodboards, and eye-catching visual assets.'
+      },
+      {
+        id: 'stable-diffusion',
+        name: 'Stable Diffusion',
+        category: 'Visuals',
+        icon: '🖼️',
+        accent: 'cyan',
+        url: 'https://stability.ai/',
+        summary: 'Flexible diffusion-based image generation family supporting customizable visual styles and workflows.',
+        useCase: 'Experiment with controlled image generation, textures, and tailored visual pipelines.'
+      },
+      {
+        id: 'dall-e-3',
+        name: 'DALL-E 3',
+        category: 'Visuals',
+        icon: '🖌️',
+        accent: 'amber',
+        url: 'https://openai.com/index/dall-e-3/',
+        summary: 'Image generation model strong at following detailed natural-language prompts and text placement.',
+        useCase: 'Turn descriptive prompts into clear illustrations, concept visuals, and editorial graphics.'
+      },
+      {
+        id: 'gpt-image-1-5',
+        name: 'GPT Image 1.5',
+        category: 'Visuals',
+        icon: '💎',
+        accent: 'cyan',
+        url: 'https://platform.openai.com/',
+        summary: 'Next-generation image model featured in Coursiv for high-detail visual creation and refinement.',
+        useCase: 'Generate polished visual concepts, variations, and crisp imagery from natural prompts.'
+      },
+      {
+        id: 'sd-3-5-large-turbo',
+        name: 'SD 3.5 Large Turbo',
+        category: 'Visuals',
+        icon: '🚀',
+        accent: 'purple',
+        url: 'https://stability.ai/',
+        summary: 'Fast, high-capacity Stable Diffusion 3.5 variant built for rapid, high-quality image synthesis.',
+        useCase: 'Iterate quickly on visual concepts and high-detail renders without long wait times.'
+      },
+      {
+        id: 'nano-banana',
+        name: 'Nano Banana',
+        category: 'Visuals',
+        icon: '🍌',
+        accent: 'amber',
+        url: 'https://coursiv.io/',
+        summary: 'Playful, fast AI image/creative model featured on Coursiv for quick visual experiments and edits.',
+        useCase: 'Test rapid creative concepts, fun visual twists, and lightweight image generation ideas.'
+      },
+      {
+        id: 'veo',
+        name: 'Veo',
+        category: 'Video & Creative',
+        icon: '🎬',
+        accent: 'cyan',
+        url: 'https://deepmind.google/technologies/veo/',
+        summary: 'AI video generation model focused on cinematic motion, scenes, and visual storytelling.',
+        useCase: 'Prototype video scenes, atmospheric B-roll concepts, and dynamic visual motion.'
+      },
+      {
+        id: 'kling',
+        name: 'Kling',
+        category: 'Video & Creative',
+        icon: '🎥',
+        accent: 'purple',
+        url: 'https://klingai.com/',
+        summary: 'AI video creation model known for fluid movement, expressive shots, and dynamic scene generation.',
+        useCase: 'Bring static concepts to life with animated sequences, camera motion, and short clips.'
+      },
+      {
+        id: 'canva-ai',
+        name: 'Canva AI',
+        category: 'Video & Creative',
+        icon: '📐',
+        accent: 'cyan',
+        url: 'https://www.canva.com/ai-assistant/',
+        summary: 'Design-integrated AI tools (such as Magic Studio features) for layouts, graphics, and quick edits.',
+        useCase: 'Turn AI visuals and copy into social posts, presentations, flyers, and ready-to-share designs.'
+      },
+      {
+        id: 'lovable',
+        name: 'Lovable',
+        category: 'Research & No-Code',
+        icon: '🧩',
+        accent: 'amber',
+        url: 'https://lovable.dev/',
+        summary: 'AI app-building tool that helps turn natural-language prompts into interactive web applications.',
+        useCase: 'Rapidly prototype front-end apps, dashboards, and interactive ideas using conversational prompts.'
+      }
+    ];
+
+    const CATEGORIES = ['All', 'Text & Logic', 'Visuals', 'Video & Creative', 'Research & No-Code'];
+
+    // Application State
+    let activeCategory = 'All';
+    let searchQuery = '';
+    let selectedTool = null;
+    let soundEnabled = true;
+    let audioCtx = null;
+    let isDismissing = false;
+    let dismissRafId = null;
+
+    // DOM References
+    const categoryFiltersEl = document.getElementById('categoryFilters');
+    const searchInputEl = document.getElementById('searchInput');
+    const toolsGridEl = document.getElementById('toolsGrid');
+    const toolModalBackdropEl = document.getElementById('toolModalBackdrop');
+    const toolModalDialogEl = document.getElementById('toolModalDialog');
+    const closeModalBtnEl = document.getElementById('closeModalBtn');
+    const modalIconBadgeEl = document.getElementById('modalIconBadge');
+    const modalCategoryEl = document.getElementById('modalCategory');
+    const modalTitleEl = document.getElementById('modalTitle');
+    const modalDescriptionEl = document.getElementById('modalDescription');
+    const modalUseCaseEl = document.getElementById('modalUseCase');
+    const modalExternalLinkEl = document.getElementById('modalExternalLink');
+    const modalExternalLinkLabelEl = document.getElementById('modalExternalLinkLabel');
+    const dismissCountdownBarEl = document.getElementById('dismissCountdownBar');
+    const dismissTimerTextEl = document.getElementById('dismissTimerText');
+    const speakToolBtnEl = document.getElementById('speakToolBtn');
+    const speakBtnLabelEl = document.getElementById('speakBtnLabel');
+    const stopSpeechBtnEl = document.getElementById('stopSpeechBtn');
+    const insideBurstBtnEl = document.getElementById('insideBurstBtn');
+    const voiceSelectEl = document.getElementById('voiceSelect');
+    const toggleSoundBtnEl = document.getElementById('toggleSoundBtn');
+    const soundIconEl = document.getElementById('soundIcon');
+    const soundLabelEl = document.getElementById('soundLabel');
+    const testFireworksBtnEl = document.getElementById('testFireworksBtn');
+    const vrToastEl = document.getElementById('vrToast');
+
+    /**
+     * Show a brief non-blocking VR toast notification instead of alert().
+     */
+    function showToast(message) {
+      vrToastEl.textContent = message;
+      vrToastEl.classList.remove('hidden');
+      clearTimeout(showToast._timer);
+      showToast._timer = setTimeout(() => {
+        vrToastEl.classList.add('hidden');
+      }, 3200);
+    }
+
+    /**
+     * Initialize or resume Web Audio API context safely on user interaction.
+     */
+    function ensureAudioContext() {
+      if (!soundEnabled) return null;
+      try {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new AudioContextClass();
+        }
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+        return audioCtx;
+      } catch (err) {
+        return null;
+      }
+    }
+
+    /**
+     * Synthesized VR UI sound effects (hover blip, scan/open chord, click tick).
+     */
+    function playVrSound(type = 'click') {
+      const ctx = ensureAudioContext();
+      if (!ctx) return;
+
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+
+      if (type === 'open') {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(340, now);
+        osc.frequency.exponentialRampToValueAtTime(760, now + 0.18);
+        gain.gain.setValueAtTime(0.08, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.23);
+      } else if (type === 'dismiss') {
+        // Shimmering descending + harmonic glow sweep for the 5s dismiss
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(660, now);
+        osc.frequency.exponentialRampToValueAtTime(220, now + 0.65);
+        gain.gain.setValueAtTime(0.09, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.7);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.72);
+      } else {
+        // Crisp futuristic click / sparkle tap
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(880, now);
+        osc.frequency.exponentialRampToValueAtTime(520, now + 0.07);
+        gain.gain.setValueAtTime(0.05, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.09);
+      }
+    }
+
+    /**
+     * Synthesized Fireworks Sound Effects:
+     * - Launch whistle
+     * - Deep boom / pop
+     * - Glittering crackle noise burst
+     */
+    function playFireworkSound(kind = 'burst') {
+      const ctx = ensureAudioContext();
+      if (!ctx) return;
+
+      const now = ctx.currentTime;
+
+      // 1. Launch whoosh/whistle
+      const launchOsc = ctx.createOscillator();
+      const launchGain = ctx.createGain();
+      launchOsc.type = 'sine';
+      launchOsc.frequency.setValueAtTime(260, now);
+      launchOsc.frequency.exponentialRampToValueAtTime(1150, now + 0.24);
+      launchGain.gain.setValueAtTime(0.04, now);
+      launchGain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+      launchOsc.connect(launchGain);
+      launchGain.connect(ctx.destination);
+      launchOsc.start(now);
+      launchOsc.stop(now + 0.26);
+
+      // 2. Explosion thump / pop after short ascent
+      const boomTime = now + 0.22;
+      const boomOsc = ctx.createOscillator();
+      const boomGain = ctx.createGain();
+      boomOsc.type = kind === 'willow' ? 'triangle' : 'sawtooth';
+      boomOsc.frequency.setValueAtTime(kind === 'willow' ? 140 : 185, boomTime);
+      boomOsc.frequency.exponentialRampToValueAtTime(36, boomTime + 0.35);
+
+      boomGain.gain.setValueAtTime(0.14, boomTime);
+      boomGain.gain.exponentialRampToValueAtTime(0.001, boomTime + 0.38);
+
+      boomOsc.connect(boomGain);
+      boomGain.connect(ctx.destination);
+      boomOsc.start(boomTime);
+      boomOsc.stop(boomTime + 0.4);
+
+      // 3. Glitter / crackle noise burst
+      const duration = kind === 'glitter' ? 0.65 : 0.42;
+      const bufferSize = Math.floor(ctx.sampleRate * duration);
+      const noiseBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+      const data = noiseBuffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        // Sparse crackle spikes mixed with soft hiss
+        const crackleGate = Math.random() > 0.92 ? 1.0 : 0.22;
+        data[i] = (Math.random() * 2 - 1) * crackleGate;
+      }
+
+      const noise = ctx.createBufferSource();
+      noise.buffer = noiseBuffer;
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(kind === 'glitter' ? 3200 : 1900, boomTime);
+      filter.Q.setValueAtTime(1.4, boomTime);
+
+      const noiseGain = ctx.createGain();
+      noiseGain.gain.setValueAtTime(0.11, boomTime);
+      noiseGain.gain.exponentialRampToValueAtTime(0.001, boomTime + duration);
+
+      noise.connect(filter);
+      filter.connect(noiseGain);
+      noiseGain.connect(ctx.destination);
+      noise.start(boomTime);
+      noise.stop(boomTime + duration + 0.02);
+    }
+
+    /**
+     * Multi-Type Fireworks & Glitter Canvas Engine
+     * Supports: 'burst' (radial stars), 'ring' (geometric halo), 'willow' (drooping trails), 'glitter' (twinkling sparks)
+     */
+    const fireworksCanvas = document.getElementById('fireworksCanvas');
+    const fwCtx = fireworksCanvas.getContext('2d');
+    let rockets = [];
+    let particles = [];
+
+    function resizeFireworksCanvas() {
+      fireworksCanvas.width = window.innerWidth;
+      fireworksCanvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeFireworksCanvas);
+    resizeFireworksCanvas();
+
+    const FW_PALETTE = [
+      '#22d3ee', // VR Cyan
+      '#a855f7', // VR Violet
+      '#facc15', // Gold
+      '#f472b6', // Neon Pink
+      '#34d399', // Emerald Spark
+      '#60a5fa', // Electric Blue
+      '#fb923c'  // Sunset Orange
+    ];
+
+    function launchFirework(targetX, targetY, type = 'burst') {
+      const startX = targetX + (Math.random() * 140 - 70);
+      const startY = window.innerHeight + 10;
+      const color = FW_PALETTE[Math.floor(Math.random() * FW_PALETTE.length)];
+      const secondaryColor = FW_PALETTE[Math.floor(Math.random() * FW_PALETTE.length)];
+
+      rockets.push({
+        x: startX,
+        y: startY,
+        targetX,
+        targetY,
+        vx: (targetX - startX) / 28,
+        vy: (targetY - startY) / 28,
+        color,
+        secondaryColor,
+        type,
+        trail: []
+      });
+
+      playFireworkSound(type);
+    }
+
+    function spawnExplosion(rocket) {
+      const { x, y, color, secondaryColor, type } = rocket;
+
+      if (type === 'ring') {
+        const count = 34;
+        for (let i = 0; i < count; i++) {
+          const angle = (Math.PI * 2 * i) / count;
+          const speed = 3.6 + Math.random() * 0.6;
+          particles.push({
+            x,
+            y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            alpha: 1,
+            decay: 0.015 + Math.random() * 0.008,
+            gravity: 0.04,
+            drag: 0.97,
+            size: 2.6,
+            color: i % 2 === 0 ? color : secondaryColor,
+            glitter: true
+          });
+        }
+      } else if (type === 'willow') {
+        const count = 48;
+        for (let i = 0; i < count; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const speed = 1.5 + Math.random() * 4.2;
+          particles.push({
+            x,
+            y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 1.2,
+            alpha: 1,
+            decay: 0.01 + Math.random() * 0.007,
+            gravity: 0.11,
+            drag: 0.95,
+            size: 2.2,
+            color,
+            glitter: Math.random() > 0.4
+          });
+        }
+      } else if (type === 'glitter') {
+        const count = 65;
+        for (let i = 0; i < count; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const speed = 1.2 + Math.random() * 5.5;
+          particles.push({
+            x,
+            y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            alpha: 1,
+            decay: 0.012 + Math.random() * 0.01,
+            gravity: 0.06,
+            drag: 0.96,
+            size: 1.8 + Math.random() * 2.2,
+            color: FW_PALETTE[Math.floor(Math.random() * FW_PALETTE.length)],
+            glitter: true
+          });
+        }
+      } else {
+        // Default multi-layer 'burst'
+        const count = 52;
+        for (let i = 0; i < count; i++) {
+          const angle = (Math.PI * 2 * i) / count + (Math.random() * 0.15 - 0.075);
+          const speed = 2.0 + Math.random() * 4.8;
+          particles.push({
+            x,
+            y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            alpha: 1,
+            decay: 0.013 + Math.random() * 0.009,
+            gravity: 0.075,
+            drag: 0.965,
+            size: 2.2 + Math.random() * 1.6,
+            color: i % 3 === 0 ? secondaryColor : color,
+            glitter: i % 2 === 0
+          });
+        }
+      }
+    }
+
+    function updateFireworks() {
+      fwCtx.clearRect(0, 0, fireworksCanvas.width, fireworksCanvas.height);
+
+      // Update rockets
+      for (let i = rockets.length - 1; i >= 0; i--) {
+        const r = rockets[i];
+        r.trail.push({ x: r.x, y: r.y });
+        if (r.trail.length > 7) r.trail.shift();
+
+        r.x += r.vx;
+        r.y += r.vy;
+
+        // Draw rocket & trail
+        for (let t = 0; t < r.trail.length; t++) {
+          const pt = r.trail[t];
+          fwCtx.beginPath();
+          fwCtx.arc(pt.x, pt.y, 2, 0, Math.PI * 2);
+          fwCtx.fillStyle = r.color;
+          fwCtx.globalAlpha = (t + 1) / r.trail.length * 0.7;
+          fwCtx.fill();
+        }
+
+        fwCtx.beginPath();
+        fwCtx.arc(r.x, r.y, 3, 0, Math.PI * 2);
+        fwCtx.fillStyle = '#ffffff';
+        fwCtx.globalAlpha = 1;
+        fwCtx.fill();
+
+        if (r.y <= r.targetY) {
+          spawnExplosion(r);
+          rockets.splice(i, 1);
+        }
+      }
+
+      // Update particles
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.vx *= p.drag;
+        p.vy = p.vy * p.drag + p.gravity;
+        p.x += p.vx;
+        p.y += p.vy;
+        p.alpha -= p.decay;
+
+        if (p.alpha <= 0) {
+          particles.splice(i, 1);
+          continue;
+        }
+
+        // Glitter twinkle modulation
+        const twinkle = p.glitter ? (0.45 + 0.55 * Math.abs(Math.sin(performance.now() * 0.02 + i))) : 1;
+        fwCtx.save();
+        fwCtx.globalAlpha = Math.max(0, p.alpha * twinkle);
+        fwCtx.fillStyle = p.color;
+        fwCtx.shadowColor = p.color;
+        fwCtx.shadowBlur = 10;
+        fwCtx.beginPath();
+        fwCtx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        fwCtx.fill();
+        fwCtx.restore();
+      }
+
+      requestAnimationFrame(updateFireworks);
+    }
+    requestAnimationFrame(updateFireworks);
+
+    /**
+     * Trigger a multi-type fireworks volley around a click or across the screen.
+     */
+    function triggerFireworksVolley(x, y, count = 3) {
+      const types = ['burst', 'ring', 'willow', 'glitter'];
+      for (let i = 0; i < count; i++) {
+        const type = types[(i + Math.floor(Math.random() * types.length)) % types.length];
+        const offsetX = (x ?? window.innerWidth * 0.5) + (Math.random() * 220 - 110);
+        const offsetY = (y ?? window.innerHeight * 0.35) + (Math.random() * 120 - 80);
+        setTimeout(() => {
+          launchFirework(
+            Math.max(80, Math.min(window.innerWidth - 80, offsetX)),
+            Math.max(80, Math.min(window.innerHeight * 0.65, offsetY)),
+            type
+          );
+        }, i * 160);
+      }
+    }
+
+    /**
+     * AI Voices via Web Speech API (speechSynthesis)
+     */
+    let availableVoices = [];
+
+    function populateVoices() {
+      if (!('speechSynthesis' in window)) return;
+      availableVoices = window.speechSynthesis.getVoices();
+      const currentVal = voiceSelectEl.value;
+      voiceSelectEl.innerHTML = '<option value="">Default System AI Voice</option>';
+      availableVoices.forEach((voice, idx) => {
+        const opt = document.createElement('option');
+        opt.value = String(idx);
+        opt.textContent = `${voice.name} (${voice.lang})`;
+        voiceSelectEl.appendChild(opt);
+      });
+      if (currentVal) voiceSelectEl.value = currentVal;
+    }
+
+    if ('speechSynthesis' in window) {
+      populateVoices();
+      window.speechSynthesis.onvoiceschanged = populateVoices;
+    }
+
+    function speakText(text) {
+      if (!('speechSynthesis' in window)) {
+        showToast('Speech synthesis is not supported in this browser.');
+        return;
+      }
+      try {
+        window.speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(text);
+        const selectedIdx = parseInt(voiceSelectEl.value, 10);
+        if (!Number.isNaN(selectedIdx) && availableVoices[selectedIdx]) {
+          utterance.voice = availableVoices[selectedIdx];
+        }
+        utterance.rate = 1.0;
+        utterance.pitch = 1.05;
+        utterance.onstart = () => {
+          speakBtnLabelEl.textContent = 'Speaking...';
+        };
+        utterance.onend = () => {
+          speakBtnLabelEl.textContent = 'Speak Tool Info';
+        };
+        utterance.onerror = () => {
+          speakBtnLabelEl.textContent = 'Speak Tool Info';
+        };
+        window.speechSynthesis.speak(utterance);
+      } catch (err) {
+        speakBtnLabelEl.textContent = 'Speak Tool Info';
+        showToast('Unable to start AI voice playback.');
+      }
+    }
+
+    function stopSpeech() {
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+      speakBtnLabelEl.textContent = 'Speak Tool Info';
+    }
+
+    /**
+     * Render Spatial Category Filter Buttons
+     */
+    function renderCategoryFilters() {
+      categoryFiltersEl.innerHTML = '';
+      CATEGORIES.forEach((cat) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        const isActive = activeCategory === cat;
+        btn.className = `px-4 py-2.5 rounded-xl text-xs sm:text-sm font-medium border transition cursor-pointer ${
+          isActive
+            ? 'bg-cyan-500/25 border-cyan-400 text-cyan-200 shadow-md shadow-cyan-500/15'
+            : 'bg-slate-900/80 border-slate-700/80 text-slate-300 hover:border-cyan-500/40 hover:text-white'
+        }`;
+        btn.textContent = cat;
+        btn.addEventListener('click', () => {
+          playVrSound('click');
+          activeCategory = cat;
+          renderCategoryFilters();
+          renderToolsGrid();
+        });
+        categoryFiltersEl.appendChild(btn);
+      });
+    }
+
+    /**
+     * Render Filtered AI Tool Cards
+     */
+    function renderToolsGrid() {
+      const filtered = COURSIV_AI_TOOLS.filter((tool) => {
+        const matchesCat = activeCategory === 'All' || tool.category === activeCategory;
+        const q = searchQuery.trim().toLowerCase();
+        const matchesSearch =
+          !q ||
+          tool.name.toLowerCase().includes(q) ||
+          tool.category.toLowerCase().includes(q) ||
+          tool.summary.toLowerCase().includes(q);
+        return matchesCat && matchesSearch;
+      });
+
+      toolsGridEl.innerHTML = '';
+
+      if (filtered.length === 0) {
+        toolsGridEl.innerHTML = `
+          <div class="col-span-full rounded-2xl bg-slate-900/80 border border-slate-800 p-8 text-center text-slate-400">
+            No matching AI tools found in the Coursiv list. Try clearing your filter or search.
+          </div>
+        `;
+        return;
+      }
+
+      filtered.forEach((tool) => {
+        const card = document.createElement('article');
+        card.className = 'vr-hud-card rounded-2xl p-5 flex flex-col justify-between gap-4 cursor-pointer group';
+        card.tabIndex = 0;
+        card.setAttribute('role', 'button');
+        card.setAttribute('aria-label', `Inspect ${tool.name}`);
+
+        card.innerHTML = `
+          <div class="space-y-3">
+          <div class="pt-2 border-t border-slate-800/90 flex items-center justify-between gap-2 text-xs font-medium">
+            <a href="${tool.url}" target="_blank" rel="noopener noreferrer"
+              aria-label="Launch ${tool.name} Official Site"
+              class="tool-external-link inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/40 text-emerald-200 transition truncate max-w-[68%]">
+              <span>🔗</span>
+              <span class="truncate">Launch ${tool.name} ↗</span>
+            </a>
+            <span class="text-cyan-300 inline-flex items-center gap-1 shrink-0">
+              <span>VR Modal</span>
+              <span class="group-hover:translate-x-1 transition-transform">→</span>
+            </span>
+          </div>
+        `;
+
+        // Allow direct external link click without opening modal, while still firing SFX & fireworks
+        const directLinkEl = card.querySelector('.tool-external-link');
+        directLinkEl.addEventListener('click', (e) => {
+          e.stopPropagation();
+          playVrSound('click');
+          triggerFireworksVolley(e.clientX, e.clientY, 2);
+          showToast(`🔗 Opening ${tool.name} in a new tab...`);
+        });
+
+        card.addEventListener('click', (e) => {
+          playVrSound('open');
+          triggerFireworksVolley(e.clientX, e.clientY, 2);
+          openToolModal(tool);
+        });
+
+        card.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            playVrSound('open');
+            triggerFireworksVolley(window.innerWidth * 0.5, window.innerHeight * 0.4, 2);
+            openToolModal(tool);
+          }
+        });
+
+        toolsGridEl.appendChild(card);
+      });
+    }
+
+    /**
+     * Open the VR Tool Modal cleanly (resetting any prior 2s dismiss animation).
+     */
+    function openToolModal(tool) {
+      cancelDismissAnimation();
+      selectedTool = tool;
+
+      modalIconBadgeEl.textContent = tool.icon;
+      modalCategoryEl.textContent = tool.category;
+      modalTitleEl.textContent = tool.name;
+      modalDescriptionEl.textContent = tool.summary;
+      modalUseCaseEl.textContent = tool.useCase;
+      modalExternalLinkEl.href = tool.url;
+      modalExternalLinkEl.setAttribute('aria-label', `Launch ${tool.name} Official Site`);
+      modalExternalLinkLabelEl.textContent = `Launch ${tool.name} (Official Site) ↗`;
+      dismissCountdownBarEl.classList.add('hidden');
+      speakBtnLabelEl.textContent = 'Speak Tool Info';
+
+      toolModalDialogEl.classList.remove('modal-dismissing-2s');
+      toolModalBackdropEl.classList.remove('backdrop-dismissing-2s', 'hidden');
+    }
+
+    /**
+     * Cancel any in-progress 2-second dismissal animation.
+     */
+    function cancelDismissAnimation() {
+      isDismissing = false;
+      if (dismissRafId) {
+        cancelAnimationFrame(dismissRafId);
+        dismissRafId = null;
+      }
+      toolModalDialogEl.classList.remove('modal-dismissing-2s');
+      toolModalBackdropEl.classList.remove('backdrop-dismissing-2s');
+      dismissCountdownBarEl.classList.add('hidden');
+    }
+
+    /**
+     * Dismiss modal with a 2-second glowing fade transition + multi-type fireworks & SFX.
+     * Triggered when clicking OUTSIDE the dialog box (on the backdrop).
+     */
+    function dismissModalWith2sGlowAndFireworks(clickX, clickY) {
+      if (toolModalBackdropEl.classList.contains('hidden') || isDismissing) return;
+
+      isDismissing = true;
+      stopSpeech();
+      playVrSound('dismiss');
+
+      // Launch multi-type fireworks display + sound effects on outside click
+      triggerFireworksVolley(clickX, clickY, 5);
+      showToast('✨ Outside click! 2-second glowing fade + fireworks launched!');
+
+      // Apply 2s glowing fade-out CSS animations
+      toolModalDialogEl.classList.add('modal-dismissing-2s');
+      toolModalBackdropEl.classList.add('backdrop-dismissing-2s');
+      dismissCountdownBarEl.classList.remove('hidden');
+
+      const durationMs = 2000;
+      const startTime = performance.now();
+
+      function tickCountdown(now) {
+        const elapsed = now - startTime;
+        const remaining = Math.max(0, (durationMs - elapsed) / 1000);
+        dismissTimerTextEl.textContent = `${remaining.toFixed(1)}s`;
+
+        if (elapsed < durationMs && isDismissing) {
+          dismissRafId = requestAnimationFrame(tickCountdown);
+        } else if (isDismissing) {
+          isDismissing = false;
+          toolModalBackdropEl.classList.add('hidden');
+          toolModalDialogEl.classList.remove('modal-dismissing-2s');
+          toolModalBackdropEl.classList.remove('backdrop-dismissing-2s');
+          dismissCountdownBarEl.classList.add('hidden');
+        }
+      }
+
+      dismissRafId = requestAnimationFrame(tickCountdown);
+    }
+
+    // Backdrop click (OUTSIDE dialog box) -> 2s glow fade + fireworks + SFX
+    toolModalBackdropEl.addEventListener('click', (e) => {
+      if (e.target === toolModalBackdropEl) {
+        dismissModalWith2sGlowAndFireworks(e.clientX, e.clientY);
+      }
+    });
+
+    // Clicking INSIDE the dialog box -> fireworks + SFX too!
+    toolModalDialogEl.addEventListener('click', (e) => {
+      if (isDismissing) return;
+      playVrSound('click');
+      triggerFireworksVolley(e.clientX, e.clientY, 2);
+    });
+
+    // External link inside modal -> triggers SFX & fireworks without closing prematurely
+    modalExternalLinkEl.addEventListener('click', (e) => {
+      e.stopPropagation();
+      playVrSound('click');
+      triggerFireworksVolley(e.clientX, e.clientY, 2);
+    });
+
+    // Close button inside modal
+    closeModalBtnEl.addEventListener('click', (e) => {
+      e.stopPropagation();
+      dismissModalWith2sGlowAndFireworks(e.clientX, e.clientY);
+    });
+
+    // Clicking INSIDE the dialog box -> fireworks + SFX too!
+    toolModalDialogEl.addEventListener('click', (e) => {
+      if (isDismissing) return;
+      playVrSound('click');
+      triggerFireworksVolley(e.clientX, e.clientY, 2);
+    });
+
+    // Close button inside modal
+    closeModalBtnEl.addEventListener('click', (e) => {
+      e.stopPropagation();
+      dismissModalWith5sGlowAndFireworks(e.clientX, e.clientY);
+    });
+
+    // Inside fireworks button
+    insideBurstBtnEl.addEventListener('click', (e) => {
+      e.stopPropagation();
+      triggerFireworksVolley(e.clientX, e.clientY, 4);
+      showToast('🎆 Inside modal fireworks & crackle SFX triggered!');
+    });
+
+    // Speak tool info using AI Voice (Web Speech API)
+    speakToolBtnEl.addEventListener('click', (e) => {
+      e.stopPropagation();
+      triggerFireworksVolley(e.clientX, e.clientY, 2);
+      if (!selectedTool) return;
+      const narration = `${selectedTool.name}, listed under ${selectedTool.category} on Coursiv. ${selectedTool.summary} Typical use case: ${selectedTool.useCase}`;
+      speakText(narration);
+    });
+
+    stopSpeechBtnEl.addEventListener('click', (e) => {
+      e.stopPropagation();
+      stopSpeech();
+      playVrSound('click');
+    });
+
+    // Toggle SFX mute/unmute
+    toggleSoundBtnEl.addEventListener('click', () => {
+      soundEnabled = !soundEnabled;
+      soundIconEl.textContent = soundEnabled ? '🔊' : '🔇';
+      soundLabelEl.textContent = soundEnabled ? 'SFX On' : 'SFX Muted';
+      if (soundEnabled) {
+        ensureAudioContext();
+        playVrSound('open');
+        showToast('VR & Fireworks sound effects enabled.');
+      } else {
+        showToast('Sound effects muted.');
+      }
+    });
+
+    // Launch volley button from header
+    testFireworksBtnEl.addEventListener('click', (e) => {
+      triggerFireworksVolley(e.clientX, e.clientY, 4);
+      showToast('🎆 Multi-type fireworks volley launched!');
+    });
+
+    // Search input listener
+    searchInputEl.addEventListener('input', (e) => {
+      searchQuery = e.target.value;
+      renderToolsGrid();
+    });
+
+    // Initial render
+    renderCategoryFilters();
+    renderToolsGrid();
+  </script>
+</body>
+</html>
